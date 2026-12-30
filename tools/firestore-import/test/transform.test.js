@@ -154,10 +154,10 @@ const warningsOf = (report, collection, id) =>
 
 test('telefones de outro país com indicativo e números com espaços não são contados', () => {
   const { tables, report } = withChanges((collections) => {
-    collections.clients[0].data.phone = '+44 20 7946 0000';
+    collections.clients[0].data.phone = '+44 (0)20 7946-0000';
     collections.partners[0].data.phone = '912 345 678';
   });
-  assert.equal(tables.clients[0].phone, '+44 20 7946 0000');
+  assert.equal(tables.clients[0].phone, '+44 (0)20 7946-0000');
   assert.deepEqual(Object.keys(report.adjustments).filter((key) => key.includes('fora do formato')), []);
 });
 

@@ -196,6 +196,21 @@ class PublicLeadControllerTest extends AbstractPostgresIntegrationTest {
 	}
 
 	/**
+	 * A number written the way people write them abroad (parentheses, hyphen) and pasted with a
+	 * non-breaking space is accepted and stored clean.
+	 *
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	@Test
+	void acceptsAPhoneNumberWithParenthesesAndPastedSpaces() throws Exception {
+		UUID leadId = createLead("10.0.0.14", """
+				{"nome":"Visitante Americano","telefone":"+1\u00a0(202) 555-0123"}
+				""");
+
+		assertThat(leadRepository.findById(leadId).orElseThrow().getTelefone()).isEqualTo("+12025550123");
+	}
+
+	/**
 	 * TASK-015 review r1, BLOQUEADOR 1: a {@code nome} shorter than 2 characters is rejected with 400.
 	 *
 	 * @throws Exception propagated from {@link MockMvc#perform}
