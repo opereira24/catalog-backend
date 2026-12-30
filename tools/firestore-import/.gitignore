@@ -1,0 +1,4 @@
+node_modules/
+# Backups, mapas de utilizadores e relatórios têm dados pessoais: nunca vão para o git.
+/data/
+*.backup.json
