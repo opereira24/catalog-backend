@@ -7,8 +7,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The phone formats the API accepts, checked on the patterns themselves ({@code @Pattern} matches
- * the whole value). The public lead normalizes first (spaces and hyphens stripped, see {@link
- * LeadRequest}), partners strip spaces, clients and back-office leads are matched as sent.
+ * the whole value). The public lead and the partner clean the value first ({@link
+ * PhoneNumbers#normalize}); clients and back-office leads are matched as sent, and {@code dcbo}
+ * cleans them the same way before sending.
  */
 class PhoneFormatTest {
 
@@ -39,6 +40,32 @@ class PhoneFormatTest {
 			"++442079460000",
 			"+44 2079460000",
 			"<img src=x onerror=alert(1)>");
+
+	@Test
+	void cleaningRemovesWhatPeopleTypeForReadabilityAndWhatCopyingBringsAlong() {
+		assertThat(PhoneNumbers.normalize(null)).isNull();
+		assertThat(PhoneNumbers.normalize(" +351 912 345 678 ")).isEqualTo("+351912345678");
+		assertThat(PhoneNumbers.normalize("912-345-678")).isEqualTo("912345678");
+		assertThat(PhoneNumbers.normalize("912.345.678")).isEqualTo("912345678");
+		assertThat(PhoneNumbers.normalize("+1 (202) 555-0123")).isEqualTo("+12025550123");
+		// Non-breaking and narrow non-breaking spaces, as pasted from a web page.
+		assertThat(PhoneNumbers.normalize("+33\u00a06\u202f12\u00a034\u00a056\u00a078")).isEqualTo("+33612345678");
+		// The direction marks a phone wraps around a number copied from a contact.
+		assertThat(PhoneNumbers.normalize("\u202a+44 20 7946 0000\u202c")).isEqualTo("+442079460000");
+		// Zero-width space and byte order mark, as left by some pages and editors.
+		assertThat(PhoneNumbers.normalize("\ufeff+44\u200b2079460000")).isEqualTo("+442079460000");
+		// The (0) is only dialled inside the country: it goes away whole, not just its parentheses.
+		assertThat(PhoneNumbers.normalize("+44 (0)20 7946 0000")).isEqualTo("+442079460000");
+		assertThat(PhoneNumbers.normalize("+44 (0) 20 7946 0000")).isEqualTo("+442079460000");
+		assertThat(PhoneNumbers.normalize("(+44) (0)20 7946 0000")).isEqualTo("+442079460000");
+		assertThat(PhoneNumbers.normalize("+351 (0) 912 345 678")).isEqualTo("+351912345678");
+		// Anywhere but right after the country code, a 0 in parentheses is a digit and stays.
+		assertThat(PhoneNumbers.normalize("(0)912345678")).isEqualTo("0912345678");
+		assertThat(PhoneNumbers.normalize("+33 6 12 34 56 7(0)")).isEqualTo("+33612345670");
+		// Not a phone number: nothing here turns it into one.
+		assertThat(PhoneNumbers.normalize("<img src=x onerror=alert(1)>")).doesNotMatch(LeadRequest.PHONE_REGEXP);
+		assertThat(PhoneNumbers.normalize("0044 20 7946 0000")).doesNotMatch(LeadRequest.PHONE_REGEXP);
+	}
 
 	@Test
 	void publicLeadsAcceptPortugueseAndInternationalNumbers() {

@@ -18,7 +18,7 @@ import java.util.UUID;
  * forwarding was removed. Two consequences:
  *
  * <ul>
- *   <li>{@link #telefone} is normalized (whitespace/hyphens stripped) by the compact constructor
+ *   <li>{@link #telefone} is normalized ({@link PhoneNumbers#normalize}) by the compact constructor
  *       below <b>before</b> {@link #telefone}'s own {@link Pattern} constraint runs, so a value
  *       shaped exactly like the public site's own placeholder ({@code dc/src/pages/Contact.js:232},
  *       {@code "+351 912 345 678"}) is accepted and stored in its normalized form.
@@ -66,7 +66,7 @@ public record LeadRequest(
 	 * Portuguese mobile or landline number, optionally with {@code +351}, or a number from another
 	 * country ({@link ClientRequest#INTERNATIONAL_PHONE}). Validated here against the
 	 * already-normalized value (see the compact constructor below), so it also matches a value that
-	 * arrived with internal spaces or hyphens.
+	 * arrived with spaces, hyphens, dots or parentheses.
 	 */
 	static final String PHONE_REGEXP = "^((\\+351)?[29]\\d{8}|" + ClientRequest.INTERNATIONAL_PHONE + ")$";
 
@@ -79,23 +79,12 @@ public record LeadRequest(
 	static final String NO_MARKUP_REGEXP = "^[^<>\"']*$";
 
 	/**
-	 * Normalizes {@link #telefone} by stripping whitespace and hyphens before either this record's
+	 * Normalizes {@link #telefone} ({@link PhoneNumbers#normalize}) before either this record's
 	 * own {@link Pattern} constraint validates it (TASK-015 review r1, BLOQUEADOR 1) — runs before
 	 * field assignment, so the value every constraint annotation ultimately sees, and the value
 	 * persisted, are the same normalized string.
 	 */
 	public LeadRequest {
-		telefone = normalizePhone(telefone);
-	}
-
-	/**
-	 * Strips every space, tab and hyphen from a raw phone number.
-	 *
-	 * @param value the raw value, or {@code null}
-	 * @return {@code null} when {@code value} is {@code null}; otherwise {@code value} with every
-	 *     whitespace character and hyphen removed
-	 */
-	private static String normalizePhone(String value) {
-		return value == null ? null : value.replaceAll("[\\s-]", "");
+		telefone = PhoneNumbers.normalize(telefone);
 	}
 }
