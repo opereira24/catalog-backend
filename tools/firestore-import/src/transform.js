@@ -29,9 +29,11 @@ const ENTITY_PATTERN = /&(?:lt|gt|quot|amp|#x27|#39|#x2F);/gi;
 const LEFTOVER_ENTITY_PATTERN = /&(?:[a-z]+|#\d+|#x[0-9a-f]+);/i;
 
 // O formato de telefone que o catalog-backend aceita ao gravar pelo back-office
-// (ClientRequest.PHONE_REGEXP). A importação grava o telefone como está; o relatório conta os
-// que ficam fora do formato, porque esses registos dão 400 ao serem editados sem o corrigir.
-const BACKOFFICE_PHONE_PATTERN = /^(\+351\s?)?[29]\d{8}$/;
+// (ClientRequest.PHONE_REGEXP): número português, ou de outro país como + seguido de 8 a 15
+// algarismos. Testa-se sem espaços, porque o back-office os retira antes de enviar. A importação
+// grava o telefone como está; o relatório conta os que ficam fora do formato, porque esses
+// registos dão 400 ao serem editados sem o corrigir.
+const BACKOFFICE_PHONE_PATTERN = /^((\+351)?[29]\d{8}|\+(?!351|0)\d{8,15})$/;
 
 const isBlank = (value) => value === undefined || value === null || value === '';
 
@@ -198,7 +200,7 @@ const phoneText = (ctx, id, field, value, { required }) => {
   const phone = required
     ? requiredText(ctx, id, field, value, { max: 50 }, '')
     : toText(ctx, id, field, value, { max: 50 });
-  if (phone && !BACKOFFICE_PHONE_PATTERN.test(phone)) {
+  if (phone && !BACKOFFICE_PHONE_PATTERN.test(phone.replace(/\s/g, ''))) {
     ctx.adjust(`${field} fora do formato que o back-office aceita ao editar (importado como está)`);
   }
   return phone;

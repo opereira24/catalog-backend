@@ -109,7 +109,7 @@ class PublicEndpointsHttpTest extends AbstractPostgresIntegrationTest {
 		assertApiError(
 				send(postLead("{\"nome\":\"Joao Cliente\",\"telefone\":\"123\"}")),
 				400,
-				"telefone: formato de telefone invalido (ex: 912345678 ou +351912345678)",
+				"telefone: formato de telefone invalido (ex: 912345678, +351912345678 ou +33612345678)",
 				"/api/leads");
 	}
 

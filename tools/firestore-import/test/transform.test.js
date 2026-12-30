@@ -129,14 +129,14 @@ test('nada se descarta em silêncio: campos, coleções, referências e document
 test('o relatório não leva valores dos documentos', () => {
   const { report } = run();
   const text = JSON.stringify(report);
-  for (const value of ['Ana Teste', 'rui@example.com', '912345678', '+44 20', 'auth0|', 'Quero ver']) {
+  for (const value of ['Ana Teste', 'rui@example.com', '912345678', '0044 20', 'auth0|', 'Quero ver']) {
     assert.equal(text.includes(value), false, `o relatório não devia conter "${value}"`);
   }
 });
 
 test('telefones fora do formato do back-office são importados como estão e contados', () => {
   const { tables, report } = run();
-  assert.equal(tables.clients[0].phone, '+44 20 7946 0000');
+  assert.equal(tables.clients[0].phone, '0044 20 7946 0000');
   assert.equal(
     report.adjustments['clients: phone fora do formato que o back-office aceita ao editar (importado como está)'],
     1
@@ -151,6 +151,15 @@ const withChanges = (change) => {
 };
 const warningsOf = (report, collection, id) =>
   report.warnings.filter((item) => item.collection === collection && item.id === id).map((item) => item.message);
+
+test('telefones de outro país com indicativo e números com espaços não são contados', () => {
+  const { tables, report } = withChanges((collections) => {
+    collections.clients[0].data.phone = '+44 20 7946 0000';
+    collections.partners[0].data.phone = '912 345 678';
+  });
+  assert.equal(tables.clients[0].phone, '+44 20 7946 0000');
+  assert.deepEqual(Object.keys(report.adjustments).filter((key) => key.includes('fora do formato')), []);
+});
 
 test('uma referência a um documento rejeitado fica vazia (senão a chave estrangeira falhava)', () => {
   const { tables, report } = withChanges((collections) => {

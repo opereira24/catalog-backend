@@ -18,7 +18,8 @@ import jakarta.validation.constraints.Size;
  * @param email optional, but must be a valid address when present ({@code validateEmail}; {@link
  *     Email} already treats {@code null}/blank as valid, matching the browser rule)
  * @param phone required, Portuguese mobile/landline format (optional {@code +351 } prefix, then a
- *     digit starting with 2 or 9, then 8 more digits — {@code PATTERNS.PHONE_PT})
+ *     digit starting with 2 or 9, then 8 more digits) or an international number ({@link
+ *     #INTERNATIONAL_PHONE})
  * @param nif optional, exactly 9 digits when present ({@code validateNIF})
  * @param address optional, free text, max 255 chars ({@code LIMITS.TEXT_MEDIUM})
  * @param postalCode optional, Portuguese format {@code NNNN-NNN} when present ({@code
@@ -35,10 +36,21 @@ public record ClientRequest(
 		@Size(max = 1000) String notes) {
 
 	/**
-	 * Equivalent to {@code PATTERNS.PHONE_PT} ({@code dcbo/src/utils/validation.js:22}): an
-	 * optional {@code +351 } prefix, then a number starting with 2 or 9 followed by 8 more digits.
+	 * A number from another country: {@code +} followed by 8 to 15 digits (15 is the E.164 maximum),
+	 * with no spaces. {@code +351} is excluded on purpose, so a Portuguese number is still held to the
+	 * stricter national format instead of slipping through here, and so is a leading {@code 0} (no
+	 * country code starts with one; it would let {@code +00351...} in). Shared by every phone field of the
+	 * API ({@link ClientRequest}, {@link PartnerRequest}, {@link BackOfficeLeadRequest}, {@link
+	 * LeadRequest}).
 	 */
-	static final String PHONE_REGEXP = "^(\\+351\\s?)?[29]\\d{8}$";
+	static final String INTERNATIONAL_PHONE = "\\+(?!351|0)\\d{8,15}";
+
+	/**
+	 * Mirrors {@code isValidPhone} ({@code dcbo/src/utils/validation.js}): either an optional {@code
+	 * +351 } prefix, then a number starting with 2 or 9 followed by 8 more digits, or an {@link
+	 * #INTERNATIONAL_PHONE}.
+	 */
+	static final String PHONE_REGEXP = "^((\\+351\\s?)?[29]\\d{8}|" + INTERNATIONAL_PHONE + ")$";
 
 	/**
 	 * Equivalent to {@code PATTERNS.NIF_PT} ({@code dcbo/src/utils/validation.js:23}), widened to

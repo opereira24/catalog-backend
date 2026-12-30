@@ -34,7 +34,8 @@ import java.util.UUID;
  * @param nome full name, required, actual 2-100 character bound enforced post-sanitization by
  *     {@code LeadService}
  * @param telefone contact phone number, required, normalized then validated against the exact
- *     Portuguese mobile/landline format
+ *     Portuguese mobile/landline format or the international one ({@link
+ *     ClientRequest#INTERNATIONAL_PHONE})
  * @param email contact email, optional, but must be a valid address when present, and may never
  *     contain {@code < > " '} (TASK-015 review r1, IMPORTANTE 2: closes the quoted-local-part XSS
  *     vector {@code @Email} alone lets through, e.g. {@code "<svg/onload=...>"@x.pt})
@@ -52,7 +53,7 @@ public record LeadRequest(
 		@NotBlank @Size(max = 2000) String nome,
 		@NotBlank @Pattern(
 						regexp = LeadRequest.PHONE_REGEXP,
-						message = "formato de telefone invalido (ex: 912345678 ou +351912345678)")
+						message = "formato de telefone invalido (ex: 912345678, +351912345678 ou +33612345678)")
 				String telefone,
 		@Email @Size(max = 255) @Pattern(regexp = LeadRequest.NO_MARKUP_REGEXP, message = "email contem caracteres nao permitidos")
 				String email,
@@ -62,10 +63,12 @@ public record LeadRequest(
 		@Size(max = 500) String carroModelo) {
 
 	/**
-	 * Portuguese mobile or landline number, optionally with {@code +351} — validated here against the already-normalized value (see the compact constructor below), so it also
-	 * matches a value that arrived with internal spaces or hyphens.
+	 * Portuguese mobile or landline number, optionally with {@code +351}, or a number from another
+	 * country ({@link ClientRequest#INTERNATIONAL_PHONE}). Validated here against the
+	 * already-normalized value (see the compact constructor below), so it also matches a value that
+	 * arrived with internal spaces or hyphens.
 	 */
-	static final String PHONE_REGEXP = "^(\\+351)?[29]\\d{8}$";
+	static final String PHONE_REGEXP = "^((\\+351)?[29]\\d{8}|" + ClientRequest.INTERNATIONAL_PHONE + ")$";
 
 	/**
 	 * Rejects {@code < > " '}, the characters an HTML/JS injection needs, anywhere in the value —

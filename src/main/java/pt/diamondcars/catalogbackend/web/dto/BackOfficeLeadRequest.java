@@ -33,7 +33,7 @@ import pt.diamondcars.catalogbackend.web.dto.validation.StorableDate;
  * #carroPreco} ({@code NUMERIC(12,2)} rounds silently, see {@code web/CLAUDE.md}).
  *
  * @param nome required, 2 to 100 characters
- * @param telefone required, Portuguese phone ({@link ClientRequest#PHONE_REGEXP})
+ * @param telefone required, Portuguese or international phone ({@link ClientRequest#PHONE_REGEXP})
  * @param email optional, a valid address, at most 255 characters
  * @param notas optional notes of the stand's staff, at most 1000 characters
  * @param status required, one of the 8 values of {@code leads_status_check}
