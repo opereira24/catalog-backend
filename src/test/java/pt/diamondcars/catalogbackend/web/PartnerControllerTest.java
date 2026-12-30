@@ -440,7 +440,7 @@ class PartnerControllerTest extends AbstractPostgresIntegrationTest {
 		mockMvc
 				.perform(
 						delete(PATH + "/{id}", partner.getId())
-								.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+								.with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.status").value(409));
 
@@ -448,8 +448,29 @@ class PartnerControllerTest extends AbstractPostgresIntegrationTest {
 	}
 
 	/**
+	 * A {@code USER} cannot delete a partner (403), and the partner stays. An {@code ADMIN} can
+	 * ({@link #deletingAPartnerWithoutCarsSucceeds()}).
+	 *
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	@Test
+	void deletingAPartnerWithoutTheAdminRoleIsForbidden() throws Exception {
+		Partner partner = partnerRepository.saveAndFlush(Partner.builder().name("Parceiro que fica").build());
+
+		mockMvc
+				.perform(
+						delete(PATH + "/{id}", partner.getId())
+								.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.message").value("Autenticado, mas sem a role exigida para esta operacao"));
+
+		assertThat(partnerRepository.existsById(partner.getId())).isTrue();
+	}
+
+	/**
 	 * Counterpart of {@link #deletingAPartnerWithAConsignmentCarAssociatedIsRejectedWith409()}: a
-	 * partner without any car succeeds (204).
+	 * partner without any car succeeds (204), as {@code ADMIN}.
 	 *
 	 * @throws Exception propagated from {@link MockMvc#perform}
 	 */
@@ -460,7 +481,7 @@ class PartnerControllerTest extends AbstractPostgresIntegrationTest {
 		mockMvc
 				.perform(
 						delete(PATH + "/{id}", partner.getId())
-								.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+								.with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isNoContent());
 
 		assertThat(partnerRepository.existsById(partner.getId())).isFalse();
@@ -476,7 +497,7 @@ class PartnerControllerTest extends AbstractPostgresIntegrationTest {
 		UUID id = UUID.randomUUID();
 
 		mockMvc
-				.perform(delete(PATH + "/{id}", id).with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+				.perform(delete(PATH + "/{id}", id).with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.status").value(404))
 				.andExpect(jsonPath("$.message").value("Parceiro nao encontrado: " + id));
@@ -778,7 +799,7 @@ class PartnerControllerTest extends AbstractPostgresIntegrationTest {
 	private void revertSale(UUID carId) throws Exception {
 		mockMvc
 				.perform(post("/api/backoffice/cars/{id}/revert-sale", carId)
-						.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+						.with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isOk());
 	}
 }

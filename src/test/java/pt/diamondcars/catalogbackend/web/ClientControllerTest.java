@@ -56,6 +56,7 @@ import tools.jackson.databind.ObjectMapper;
 class ClientControllerTest extends AbstractPostgresIntegrationTest {
 
 	private static final String USER_ROLE = "ROLE_USER";
+	private static final String ADMIN_ROLE = "ROLE_ADMIN";
 	private static final String PATH = "/api/backoffice/clients";
 
 	@Autowired private MockMvc mockMvc;
@@ -292,7 +293,7 @@ class ClientControllerTest extends AbstractPostgresIntegrationTest {
 		mockMvc
 				.perform(
 						delete(PATH + "/{id}", client.getId())
-								.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+								.with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.status").value(409));
 
@@ -300,8 +301,30 @@ class ClientControllerTest extends AbstractPostgresIntegrationTest {
 	}
 
 	/**
+	 * A {@code USER} cannot delete a client (403), and the client stays. An {@code ADMIN} can
+	 * ({@link #deletingAClientWithoutCarsSucceeds()}).
+	 *
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	@Test
+	void deletingAClientWithoutTheAdminRoleIsForbidden() throws Exception {
+		Client client =
+				clientRepository.saveAndFlush(Client.builder().name("Fica").phone("914444445").build());
+
+		mockMvc
+				.perform(
+						delete(PATH + "/{id}", client.getId())
+								.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.message").value("Autenticado, mas sem a role exigida para esta operacao"));
+
+		assertThat(clientRepository.existsById(client.getId())).isTrue();
+	}
+
+	/**
 	 * Counterpart of {@link #deletingAClientWithACarAssociatedIsRejectedWith409()}: a client
-	 * without any car succeeds (204).
+	 * without any car succeeds (204), as {@code ADMIN}.
 	 *
 	 * @throws Exception propagated from {@link MockMvc#perform}
 	 */
@@ -313,7 +336,7 @@ class ClientControllerTest extends AbstractPostgresIntegrationTest {
 		mockMvc
 				.perform(
 						delete(PATH + "/{id}", client.getId())
-								.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+								.with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isNoContent());
 
 		assertThat(clientRepository.existsById(client.getId())).isFalse();

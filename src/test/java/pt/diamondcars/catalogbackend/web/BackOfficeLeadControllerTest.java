@@ -156,12 +156,13 @@ class BackOfficeLeadControllerTest extends AbstractPostgresIntegrationTest {
 	}
 
 	/**
-	 * Both roles do everything, delete included (parity with {@code dcbo-backend}).
+	 * Both roles create, read and edit; only {@code ADMIN} deletes: a {@code USER} gets 403 and the
+	 * lead stays.
 	 *
 	 * @throws Exception propagated from {@link MockMvc#perform}
 	 */
 	@Test
-	void userAndAdminCanCreateReadEditAndDelete() throws Exception {
+	void userAndAdminCanCreateReadAndEditButOnlyAdminDeletes() throws Exception {
 		for (RequestPostProcessor role : List.of(user(), admin())) {
 			String location = mockMvc.perform(postJson(validBody()).with(role))
 					.andExpect(status().isCreated())
@@ -170,7 +171,13 @@ class BackOfficeLeadControllerTest extends AbstractPostgresIntegrationTest {
 			mockMvc.perform(get(PATH).with(role)).andExpect(status().isOk());
 			mockMvc.perform(put(location).with(role).contentType(MediaType.APPLICATION_JSON).content(json(validBody())))
 					.andExpect(status().isOk());
-			mockMvc.perform(delete(location).with(role)).andExpect(status().isNoContent());
+
+			mockMvc.perform(delete(location).with(user()))
+					.andExpect(status().isForbidden())
+					.andExpect(jsonPath("$.status").value(403))
+					.andExpect(jsonPath("$.message").value("Autenticado, mas sem a role exigida para esta operacao"));
+			mockMvc.perform(get(location).with(role)).andExpect(status().isOk());
+			mockMvc.perform(delete(location).with(admin())).andExpect(status().isNoContent());
 		}
 	}
 
@@ -561,11 +568,11 @@ class BackOfficeLeadControllerTest extends AbstractPostgresIntegrationTest {
 		notificationRepository.saveAndFlush(aNotification(lead));
 		Notification ofOther = notificationRepository.saveAndFlush(aNotification(other));
 
-		mockMvc.perform(delete(PATH + "/{id}", lead.getId()).with(user())).andExpect(status().isNoContent());
+		mockMvc.perform(delete(PATH + "/{id}", lead.getId()).with(admin())).andExpect(status().isNoContent());
 
 		assertThat(leadRepository.existsById(lead.getId())).isFalse();
 		assertThat(notificationRepository.findAll()).extracting(Notification::getId).containsExactly(ofOther.getId());
-		mockMvc.perform(delete(PATH + "/{id}", lead.getId()).with(user()))
+		mockMvc.perform(delete(PATH + "/{id}", lead.getId()).with(admin()))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.message").value("Lead nao encontrado: " + lead.getId()));
 	}

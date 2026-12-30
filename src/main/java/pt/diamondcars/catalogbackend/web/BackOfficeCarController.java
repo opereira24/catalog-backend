@@ -37,7 +37,8 @@ import pt.diamondcars.catalogbackend.web.dto.SellCarRequest;
  * PublicEndpoints}) <b>and</b> the {@code ADMIN} or {@code USER} role. "Authenticated" alone is not
  * enough: a valid token of the tenant without any role (a sign-up in the SPA, or a user the Action
  * has not given a role yet) would create cars and read purchase prices. A method-level
- * {@code @PreAuthorize} (TASK-010's {@code DELETE}, {@code ADMIN} only) overrides this one.
+ * {@code @PreAuthorize} overrides this one: {@code DELETE} and {@code revert-sale} are {@code
+ * ADMIN} only.
  */
 @RestController
 @RequestMapping(BackOfficeApi.PREFIX + "/cars")
@@ -138,12 +139,12 @@ public class BackOfficeCarController {
 	/**
 	 * Replaces a car's data (TASK-010). Absent {@code observacoes}, {@code destaque} and photos are
 	 * kept (null semantics in {@link CarRequest}); a sold consignment car's partner counters follow
-	 * the edit.
+	 * the edit. Only an {@code ADMIN} may clear a purchase price the car already has.
 	 *
 	 * @param id the car's id
 	 * @param request the validated body
-	 * @return the car (200); 404 if the car or the partner does not exist; 409 if featuring it would
-	 *     exceed the limit
+	 * @return the car (200); 403 if a {@code USER} clears the purchase price; 404 if the car or the
+	 *     partner does not exist; 409 if featuring it would exceed the limit
 	 */
 	@PutMapping("/{id}")
 	public BackOfficeCarResponse update(@PathVariable UUID id, @Valid @RequestBody CarRequest request) {
@@ -181,12 +182,14 @@ public class BackOfficeCarController {
 
 	/**
 	 * Reverts a sale (TASK-010), undoing exactly what {@link #sell} registered. On a car that is not
-	 * sold it is a no-op 200.
+	 * sold it is a no-op 200. {@code ADMIN} only (it deletes the sale transaction): this method-level
+	 * annotation overrides the class one, so a {@code USER} gets 403.
 	 *
 	 * @param id the car's id
 	 * @return the car (200), or 404 if it does not exist
 	 */
 	@PostMapping("/{id}/revert-sale")
+	@PreAuthorize("hasRole('ADMIN')")
 	public BackOfficeCarResponse revertSale(@PathVariable UUID id) {
 		return carService.revertSale(id);
 	}

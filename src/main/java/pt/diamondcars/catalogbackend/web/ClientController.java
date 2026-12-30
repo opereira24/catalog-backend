@@ -34,9 +34,9 @@ import pt.diamondcars.catalogbackend.web.dto.ClientResponse;
  *
  * <p>Every endpoint requires a JWT and the {@code ADMIN} or {@code USER} role (same reasoning as
  * {@code BackOfficeCarController}); unlike {@code dcbo-backend}, where no role existed to check,
- * a valid token of the tenant without any role would otherwise manage the client list. No
- * endpoint is further restricted beyond the class-level rule — deleting a client is guarded
- * instead by {@link ClientService#delete(UUID)} refusing when cars still reference it.
+ * a valid token of the tenant without any role would otherwise manage the client list. Deleting
+ * a client is {@code ADMIN} only (method-level {@code @PreAuthorize}) and is also refused by
+ * {@link ClientService#delete(UUID)} while cars still reference it.
  */
 @RestController
 @RequestMapping(BackOfficeApi.PREFIX + "/clients")
@@ -110,7 +110,8 @@ public class ClientController {
 	}
 
 	/**
-	 * Deletes a client.
+	 * Deletes a client, {@code ADMIN} only: this method-level annotation overrides the class one, so
+	 * a {@code USER} gets 403.
 	 *
 	 * @param id the client's id
 	 * @throws pt.diamondcars.catalogbackend.web.exception.ResourceInUseException if the client has
@@ -118,6 +119,7 @@ public class ClientController {
 	 */
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasRole('ADMIN')")
 	public void delete(@PathVariable UUID id) {
 		clientService.delete(id);
 	}

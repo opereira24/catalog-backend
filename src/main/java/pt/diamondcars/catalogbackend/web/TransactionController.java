@@ -35,9 +35,9 @@ import pt.diamondcars.catalogbackend.web.dto.TransactionResponse;
  * {@code dcbo-backend}'s {@code TransactionController}; no public twin, so no {@code BackOffice}
  * prefix in the name.
  *
- * <p>Every endpoint needs a JWT and the {@code ADMIN} or {@code USER} role. Both roles may edit and
- * delete system-generated transactions (parity with {@code dcbo}; the requirement does not restrict
- * by role).
+ * <p>Every endpoint needs a JWT and the {@code ADMIN} or {@code USER} role. Both roles may edit
+ * any transaction, system-generated ones included (parity with {@code dcbo}); only {@code ADMIN}
+ * deletes one (method-level {@code @PreAuthorize} on {@link #delete(UUID)}).
  */
 @RestController
 @RequestMapping(BackOfficeApi.PREFIX + "/transactions")
@@ -129,12 +129,14 @@ public class TransactionController {
 	}
 
 	/**
-	 * Deletes a transaction.
+	 * Deletes a transaction, {@code ADMIN} only: this method-level annotation overrides the class
+	 * one, so a {@code USER} gets 403.
 	 *
 	 * @param id the transaction's id
 	 */
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasRole('ADMIN')")
 	public void delete(@PathVariable UUID id) {
 		transactionService.delete(id);
 	}

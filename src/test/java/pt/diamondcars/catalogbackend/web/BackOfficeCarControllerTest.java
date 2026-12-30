@@ -1450,7 +1450,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 
 		mockMvc
 				.perform(post("/api/backoffice/cars/{id}/revert-sale", car.getId())
-						.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+						.with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.vendido").value(false))
 				.andExpect(jsonPath("$.clienteId").value(nullValue()));
@@ -1646,7 +1646,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 		assertThat(commission.getPartner().getId()).isEqualTo(partner.getId());
 		assertThat(commission.getClient().getId()).isEqualTo(client.getId());
 
-		JsonNode reverted = getJson(post("/api/backoffice/cars/{id}/revert-sale", car.getId()));
+		JsonNode reverted = revertSaleAsAdmin(car.getId());
 
 		assertThat(reverted.get("vendido").asBoolean()).isFalse();
 		assertThat(reverted.get("precoVenda").isNull()).isTrue();
@@ -1698,7 +1698,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 		transactionRepository.saveAndFlush(Transaction.builder()
 				.tipo(TransactionType.DESPESA).valor(new BigDecimal("80.00")).data(LocalDate.of(2026, 1, 1)).car(car).build());
 
-		JsonNode response = getJson(post("/api/backoffice/cars/{id}/revert-sale", car.getId()));
+		JsonNode response = revertSaleAsAdmin(car.getId());
 
 		assertThat(response.get("vendido").asBoolean()).isFalse();
 		assertThat(response.get("clienteId").asString()).isEqualTo(client.getId().toString());
@@ -1721,7 +1721,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 		Car reverted = carRepository.saveAndFlush(aSoldCar(client).build());
 		Car deleted = carRepository.saveAndFlush(aSoldCar(client).build());
 
-		getJson(post("/api/backoffice/cars/{id}/revert-sale", reverted.getId()));
+		revertSaleAsAdmin(reverted.getId());
 		assertThat(purchasesCount(client)).isZero();
 
 		mockMvc
@@ -1764,7 +1764,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 		assertThat(saleTransaction.getPartner().getId()).isEqualTo(partnerA.getId());
 		assertThat(saleTransaction.getValor()).isEqualByComparingTo("500.00");
 
-		getJson(post("/api/backoffice/cars/{id}/revert-sale", car.getId()));
+		revertSaleAsAdmin(car.getId());
 
 		assertPartner(partnerA, 1, "100.00");
 		assertPartner(partnerB, 2, "200.00");
@@ -1790,7 +1790,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 				.andExpect(status().isOk());
 		assertPartner(partner, 0, "0.00");
 
-		getJson(post("/api/backoffice/cars/{id}/revert-sale", car.getId()));
+		revertSaleAsAdmin(car.getId());
 		assertPartner(partner, 0, "0.00");
 	}
 
@@ -1825,9 +1825,89 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 	}
 
 	/**
+	 * A {@code USER} cannot revert a sale (403): the car stays sold, its sale transaction stays and
+	 * the buyer's counter does not move. An {@code ADMIN} can (every other reversal test).
+	 *
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	@Test
+	void revertingASaleWithoutTheAdminRoleIsForbidden() throws Exception {
+		Client client = clientRepository.saveAndFlush(Client.builder().name("Comprador").phone("912345678").build());
+		Car car = carRepository.saveAndFlush(aPersistedCar().build());
+		mockMvc.perform(sellRequest(car.getId(), new SellCarRequest(new BigDecimal("21000.00"), client.getId())))
+				.andExpect(status().isOk());
+
+		mockMvc
+				.perform(post("/api/backoffice/cars/{id}/revert-sale", car.getId())
+						.with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.message").value("Autenticado, mas sem a role exigida para esta operacao"));
+
+		assertThat(carRepository.findById(car.getId()).orElseThrow().isVendido()).isTrue();
+		assertThat(transactionRepository.findByCarId(car.getId())).hasSize(1);
+		assertThat(purchasesCount(client)).isEqualTo(1);
+	}
+
+	/**
+	 * Only an {@code ADMIN} clears a purchase price: a {@code USER} sending none or zero for a car
+	 * that has one gets 403 and nothing of the request is written; changing it to another positive
+	 * value is open to a {@code USER}, and so is a null purchase price on a car that has none or zero.
+	 *
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	@Test
+	void onlyAnAdminClearsThePurchasePriceOfACar() throws Exception {
+		Car car = carRepository.saveAndFlush(aPersistedCar().precoCompra(new BigDecimal("15000.00")).build());
+		Car withoutPrice = carRepository.saveAndFlush(aPersistedCar().precoCompra(null).build());
+		Car withZeroPrice = carRepository.saveAndFlush(aPersistedCar().precoCompra(new BigDecimal("0.00")).build());
+		RequestPostProcessor user = jwt().authorities(new SimpleGrantedAuthority(USER_ROLE));
+		RequestPostProcessor admin = jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE));
+
+		ObjectNode cleared = validBody();
+		cleared.put("modelo", "Editado");
+		cleared.putNull("precoCompra");
+		ObjectNode zeroed = validBody();
+		zeroed.put("modelo", "Editado");
+		zeroed.put("precoCompra", 0);
+		for (ObjectNode body : List.of(cleared, zeroed)) {
+			mockMvc
+					.perform(putRequest(car.getId(), body).with(user))
+					.andExpect(status().isForbidden())
+					.andExpect(jsonPath("$.status").value(403))
+					.andExpect(jsonPath("$.message").value("Autenticado, mas sem a role exigida para esta operacao"));
+		}
+		Car untouched = carRepository.findById(car.getId()).orElseThrow();
+		assertThat(untouched.getPrecoCompra()).isEqualByComparingTo("15000.00");
+		assertThat(untouched.getModelo()).isNotEqualTo("Editado");
+
+		ObjectNode changed = validBody();
+		changed.put("precoCompra", new BigDecimal("14000.00"));
+		mockMvc
+				.perform(putRequest(car.getId(), changed).with(user))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("\"precoCompra\":14000.00")));
+
+		for (Car nothingToClear : List.of(withoutPrice, withZeroPrice)) {
+			mockMvc
+					.perform(putRequest(nothingToClear.getId(), cleared).with(user))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.precoCompra").value(nullValue()));
+		}
+
+		mockMvc
+				.perform(putRequest(car.getId(), cleared).with(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.modelo").value("Editado"))
+				.andExpect(jsonPath("$.precoCompra").value(nullValue()));
+		assertThat(carRepository.findById(car.getId()).orElseThrow().getPrecoCompra()).isNull();
+	}
+
+	/**
 	 * TASK-003 AC C.3 applied to the {@code PUT}: absent {@code observacoes}, {@code destaque} and
 	 * photos are kept; every other optional field is replaced (null included); {@code isConsignacao}
 	 * and {@code garantiaMeses} null become {@code false}/0. Sale state is not part of the request.
+	 * As {@code ADMIN}, because the request clears the purchase price.
 	 *
 	 * @throws Exception propagated from {@link MockMvc#perform}
 	 */
@@ -1848,7 +1928,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 		body.put("vendido", true);
 		body.put("precoVenda", 1);
 		JsonNode updated = objectMapper.readTree(mockMvc
-				.perform(putRequest(car.getId(), body).with(jwt().authorities(new SimpleGrantedAuthority(USER_ROLE))))
+				.perform(putRequest(car.getId(), body).with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
 				.andExpect(status().isOk())
 				.andReturn()
 				.getResponse()
@@ -2152,7 +2232,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 				.perform(sellRequest(saved.getId(), new SellCarRequest(new BigDecimal("21000.00"), client.getId())))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.images.length()").value(3)));
-		long reversalStatements = countStatements(() -> getJson(post("/api/backoffice/cars/{id}/revert-sale", saved.getId())));
+		long reversalStatements = countStatements(() -> revertSaleAsAdmin(saved.getId()));
 
 		assertThat(saleStatements).isEqualTo(9);
 		assertThat(reversalStatements).isEqualTo(10);
@@ -2185,7 +2265,7 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 		mockMvc.perform(sellRequest(car.getId(), new SellCarRequest(new BigDecimal("21000.00"), client.getId()))).andExpect(status().isOk());
 		assertPublicView(car.getId(), false);
 
-		getJson(post("/api/backoffice/cars/{id}/revert-sale", car.getId()));
+		revertSaleAsAdmin(car.getId());
 		assertPublicView(car.getId(), true);
 
 		mockMvc
@@ -2272,6 +2352,24 @@ class BackOfficeCarControllerTest extends AbstractPostgresIntegrationTest {
 		return post("/api/backoffice/cars/{id}/sell", carId)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request));
+	}
+
+	/**
+	 * Reverts a sale as {@code ADMIN} (the only role allowed to), expecting 200.
+	 *
+	 * @param carId the car's id
+	 * @return the parsed response
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	private JsonNode revertSaleAsAdmin(UUID carId) throws Exception {
+		String response = mockMvc
+				.perform(post("/api/backoffice/cars/{id}/revert-sale", carId)
+						.with(jwt().authorities(new SimpleGrantedAuthority(ADMIN_ROLE))))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		return objectMapper.readTree(response);
 	}
 
 	private MockHttpServletRequestBuilder putRequest(UUID carId, Object body) {
