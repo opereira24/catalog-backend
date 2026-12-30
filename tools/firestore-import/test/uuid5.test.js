@@ -17,7 +17,7 @@ const VECTORS = {
   zZ9yY8xX7wW6vV5uU4tT: 'a87be524-64c5-5038-a1bb-90182776ecc5',
 };
 
-// Estes três vetores estão copiados em dc/src/utils/legacyCarId.test.js. Se um dos lados mudar,
+// Estes três vetores estão copiados em dc/src/utils/__tests__/legacyCarId.test.js. Se um dos lados mudar,
 // os links antigos dos carros deixam de chegar ao carro certo.
 test('o namespace e os UUID dos carros são os mesmos que o site calcula', () => {
   assert.equal(FIRESTORE_NAMESPACE, '3f2993df-f75d-4b4b-862d-c5bc0156da53');
