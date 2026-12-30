@@ -18,7 +18,7 @@ const buildBackup = () => ({
       {
         id: 'clientAAAAAAAAAAAAA1',
         data: {
-          name: 'Ana Teste', email: '', phone: '+44 20 7946 0000', nif: '123456789', address: 'Rua A&#x2F;B',
+          name: 'Ana Teste', email: '', phone: '0044 20 7946 0000', nif: '123456789', address: 'Rua A&#x2F;B',
           postalCode: '1000-001', notes: 'Disse &quot;ligar&quot; depois', carsPurchased: 1, city: 'Lisboa',
           createdAt: ts('2026-02-01T12:00:00Z'), updatedAt: ts('2026-02-03T12:00:00Z'),
         },

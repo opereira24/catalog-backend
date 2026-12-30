@@ -181,6 +181,21 @@ class PublicLeadControllerTest extends AbstractPostgresIntegrationTest {
 	}
 
 	/**
+	 * A visitor with a number from another country can leave a contact: it is accepted and stored
+	 * without the spaces. The accepted and refused shapes are listed in {@code PhoneFormatTest}.
+	 *
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	@Test
+	void acceptsAPhoneNumberFromAnotherCountryAndNormalizesIt() throws Exception {
+		UUID leadId = createLead("10.0.0.13", """
+				{"nome":"Visitante Estrangeiro","telefone":"+33 6 12 34 56 78"}
+				""");
+
+		assertThat(leadRepository.findById(leadId).orElseThrow().getTelefone()).isEqualTo("+33612345678");
+	}
+
+	/**
 	 * TASK-015 review r1, BLOQUEADOR 1: a {@code nome} shorter than 2 characters is rejected with 400.
 	 *
 	 * @throws Exception propagated from {@link MockMvc#perform}
