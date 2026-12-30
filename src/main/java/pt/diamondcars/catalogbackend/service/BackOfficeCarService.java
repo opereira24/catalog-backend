@@ -13,8 +13,10 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.diamondcars.catalogbackend.config.AuthenticatedUserProvider;
 import pt.diamondcars.catalogbackend.domain.car.Car;
 import pt.diamondcars.catalogbackend.domain.car.CarImage;
 import pt.diamondcars.catalogbackend.domain.car.CarRepository;
@@ -88,6 +90,7 @@ public class BackOfficeCarService {
 	private final ClientRepository clientRepository;
 	private final PartnerService partnerService;
 	private final TransactionService transactionService;
+	private final AuthenticatedUserProvider authenticatedUserProvider;
 
 	/**
 	 * Creates the service with its collaborators.
@@ -98,18 +101,22 @@ public class BackOfficeCarService {
 	 * @param clientRepository locks the buying client whose {@code purchases_count} changes
 	 * @param partnerService the partner counter hooks (TASK-004)
 	 * @param transactionService the sale transaction hooks (TASK-005)
+	 * @param authenticatedUserProvider tells whether the caller is an admin (clearing a purchase
+	 *     price)
 	 */
 	public BackOfficeCarService(
 			CarRepository carRepository,
 			PartnerRepository partnerRepository,
 			ClientRepository clientRepository,
 			PartnerService partnerService,
-			TransactionService transactionService) {
+			TransactionService transactionService,
+			AuthenticatedUserProvider authenticatedUserProvider) {
 		this.carRepository = carRepository;
 		this.partnerRepository = partnerRepository;
 		this.clientRepository = clientRepository;
 		this.partnerService = partnerService;
 		this.transactionService = transactionService;
+		this.authenticatedUserProvider = authenticatedUserProvider;
 	}
 
 	/**
@@ -211,9 +218,13 @@ public class BackOfficeCarService {
 	 * requested partner is loaded by that lock directly, never first by a plain lookup. A 404 or 409
 	 * leaves everything untouched, reconciliation included.
 	 *
+	 * <p>Only an admin may clear a purchase price ({@link #assertPurchasePriceNotClearedByNonAdmin}).
+	 *
 	 * @param id the car's id
 	 * @param request the validated request
 	 * @return the updated car
+	 * @throws AccessDeniedException if a caller without the admin role clears the purchase price
+	 *     (mapped to 403)
 	 * @throws ResourceNotFoundException if the car or {@link CarRequest#partnerId()} does not exist
 	 *     (mapped to 404)
 	 * @throws HighlightLimitExceededException if the request features the car and 8 cars already are
@@ -222,6 +233,7 @@ public class BackOfficeCarService {
 	@Transactional
 	public BackOfficeCarResponse update(UUID id, CarRequest request) {
 		Car car = lockCar(id);
+		assertPurchasePriceNotClearedByNonAdmin(car, request);
 		boolean destaque = request.destaque() != null ? request.destaque() : car.isDestaque();
 		assertHighlightLimitRespected(car.isDestaque(), destaque);
 
@@ -402,6 +414,25 @@ public class BackOfficeCarService {
 		assertHighlightLimitRespected(car.isDestaque(), destaque);
 		car.setDestaque(destaque);
 		return BackOfficeCarResponse.from(carRepository.saveAndFlush(car));
+	}
+
+	/**
+	 * Refuses an edit that clears the purchase price of a car unless the caller is an admin. Clearing
+	 * means the car has a positive {@code precoCompra} and the request brings none or zero: {@code
+	 * dcbo} then deletes the car's purchase transaction, and deleting transactions is for admins
+	 * only. Changing the price to another positive value is open to every role. Runs on the locked
+	 * car, before any write.
+	 *
+	 * @param car the locked car, before the edit
+	 * @param request the validated request
+	 * @throws AccessDeniedException if a non-admin clears the purchase price (mapped to 403)
+	 */
+	private void assertPurchasePriceNotClearedByNonAdmin(Car car, CarRequest request) {
+		boolean hasPurchasePrice = car.getPrecoCompra() != null && car.getPrecoCompra().signum() > 0;
+		boolean requestClearsIt = request.precoCompra() == null || request.precoCompra().signum() == 0;
+		if (hasPurchasePrice && requestClearsIt && !authenticatedUserProvider.isCurrentUserAdmin()) {
+			throw new AccessDeniedException("Only an admin may clear the purchase price of a car");
+		}
 	}
 
 	/**

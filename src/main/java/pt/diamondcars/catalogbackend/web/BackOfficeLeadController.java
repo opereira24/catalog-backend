@@ -36,8 +36,8 @@ import pt.diamondcars.catalogbackend.web.dto.BackOfficeLeadResponse;
  *
  * <p>{@code PUT}, not {@code PATCH}: {@code updateLead} of {@code dcbo} always sends the 6 editable
  * fields, so the body is a replacement. Every endpoint needs a JWT and the {@code ADMIN} or {@code
- * USER} role (parity: in {@code dcbo-backend} any authenticated user does everything, delete
- * included).
+ * USER} role; deleting a lead is {@code ADMIN} only (method-level {@code @PreAuthorize} on {@link
+ * #delete(UUID)}), unlike {@code dcbo-backend}, where any authenticated user deleted.
  */
 @RestController
 @RequestMapping(BackOfficeApi.PREFIX + "/leads")
@@ -120,12 +120,14 @@ public class BackOfficeLeadController {
 	}
 
 	/**
-	 * Deletes a lead and its notifications.
+	 * Deletes a lead and its notifications, {@code ADMIN} only: this method-level annotation
+	 * overrides the class one, so a {@code USER} gets 403.
 	 *
 	 * @param id the lead's id
 	 */
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasRole('ADMIN')")
 	public void delete(@PathVariable UUID id) {
 		leadService.delete(id);
 	}

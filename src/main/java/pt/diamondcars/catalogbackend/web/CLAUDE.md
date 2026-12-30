@@ -57,31 +57,31 @@ que caminho do `dcbo-backend` cada um substitui. `Perfil` é a expressão efetiv
 | PATCH | `/api/backoffice/cars/{id}/highlight` | ADMIN, USER | `HighlightRequest` | `BackOfficeCarResponse` | `PATCH /api/cars/{id}/highlight` |
 | POST | `/api/backoffice/cars/{id}/release-reservation` | ADMIN, USER | — | `BackOfficeCarResponse` | `POST /api/cars/{id}/release-reservation` |
 | POST | `/api/backoffice/cars/{id}/reserve` | ADMIN, USER | — | `BackOfficeCarResponse` | `POST /api/cars/{id}/reserve` |
-| POST | `/api/backoffice/cars/{id}/revert-sale` | ADMIN, USER | — | `BackOfficeCarResponse` | `POST /api/cars/{id}/revert-sale` |
+| POST | `/api/backoffice/cars/{id}/revert-sale` | ADMIN | — | `BackOfficeCarResponse` | `POST /api/cars/{id}/revert-sale` |
 | POST | `/api/backoffice/cars/{id}/sell` | ADMIN, USER | `SellCarRequest` | `BackOfficeCarResponse` | `POST /api/cars/{id}/sell` |
 | GET | `/api/backoffice/clients` | ADMIN, USER | — | `PagedModel<ClientResponse>` | `GET /api/clients` |
 | POST | `/api/backoffice/clients` | ADMIN, USER | `ClientRequest` | `ClientResponse` | `POST /api/clients` |
 | GET | `/api/backoffice/clients/{id}` | ADMIN, USER | — | `ClientResponse` | `GET /api/clients/{id}` |
 | PUT | `/api/backoffice/clients/{id}` | ADMIN, USER | `ClientRequest` | `ClientResponse` | `PUT /api/clients/{id}` |
-| DELETE | `/api/backoffice/clients/{id}` | ADMIN, USER | — | — | `DELETE /api/clients/{id}` |
+| DELETE | `/api/backoffice/clients/{id}` | ADMIN | — | — | `DELETE /api/clients/{id}` |
 | GET | `/api/backoffice/clients/{id}/cars` | ADMIN, USER | — | `List<BackOfficeCarResponse>` | `GET /api/clients/{id}/cars` |
 | GET | `/api/backoffice/partners` | ADMIN, USER | — | `PagedModel<PartnerResponse>` | `GET /api/partners` |
 | POST | `/api/backoffice/partners` | ADMIN, USER | `PartnerRequest` | `PartnerResponse` | `POST /api/partners` |
 | GET | `/api/backoffice/partners/{id}` | ADMIN, USER | — | `PartnerResponse` | `GET /api/partners/{id}` |
 | PUT | `/api/backoffice/partners/{id}` | ADMIN, USER | `PartnerRequest` | `PartnerResponse` | `PUT /api/partners/{id}` |
-| DELETE | `/api/backoffice/partners/{id}` | ADMIN, USER | — | — | `DELETE /api/partners/{id}` |
+| DELETE | `/api/backoffice/partners/{id}` | ADMIN | — | — | `DELETE /api/partners/{id}` |
 | GET | `/api/backoffice/partners/{id}/cars` | ADMIN, USER | — | `List<BackOfficeCarResponse>` | `GET /api/partners/{id}/cars` |
 | GET | `/api/backoffice/transactions` | ADMIN, USER | — | `PagedModel<TransactionResponse>` | `GET /api/transactions` |
 | POST | `/api/backoffice/transactions` | ADMIN, USER | `TransactionRequest` | `TransactionResponse` | `POST /api/transactions` |
 | GET | `/api/backoffice/transactions/{id}` | ADMIN, USER | — | `TransactionResponse` | `GET /api/transactions/{id}` |
 | PUT | `/api/backoffice/transactions/{id}` | ADMIN, USER | `TransactionRequest` | `TransactionResponse` | `PUT /api/transactions/{id}` |
-| DELETE | `/api/backoffice/transactions/{id}` | ADMIN, USER | — | — | `DELETE /api/transactions/{id}` |
+| DELETE | `/api/backoffice/transactions/{id}` | ADMIN | — | — | `DELETE /api/transactions/{id}` |
 | GET | `/api/backoffice/finances/summary` | ADMIN, USER | — | `FinanceSummaryResponse` | `GET /api/finances/summary` |
 | GET | `/api/backoffice/leads` | ADMIN, USER | — | `PagedModel<BackOfficeLeadResponse>` | `GET /api/leads` |
 | POST | `/api/backoffice/leads` | ADMIN, USER | `BackOfficeLeadRequest` | `BackOfficeLeadResponse` | `POST /api/leads` |
 | GET | `/api/backoffice/leads/{id}` | ADMIN, USER | — | `BackOfficeLeadResponse` | `GET /api/leads/{id}` |
 | PUT | `/api/backoffice/leads/{id}` | ADMIN, USER | `BackOfficeLeadRequest` | `BackOfficeLeadResponse` | `PUT /api/leads/{id}` |
-| DELETE | `/api/backoffice/leads/{id}` | ADMIN, USER | — | — | `DELETE /api/leads/{id}` |
+| DELETE | `/api/backoffice/leads/{id}` | ADMIN | — | — | `DELETE /api/leads/{id}` |
 | GET | `/api/backoffice/notifications` | ADMIN, USER | — | `PagedModel<NotificationResponse>` | `GET /api/notifications` |
 | POST | `/api/backoffice/notifications/read-all` | ADMIN, USER | — | — | `POST /api/notifications/read-all` |
 | DELETE | `/api/backoffice/notifications/{id}` | ADMIN, USER | — | — | `DELETE /api/notifications/{id}` |
@@ -105,6 +105,21 @@ que caminho do `dcbo-backend` cada um substitui. `Perfil` é a expressão efetiv
   `Autenticado, mas sem a role exigida para esta operacao`
   (`BackOfficeCarControllerTest#aTokenWithoutARoleIsForbiddenToListAndToCreate`).
 - Um `@PreAuthorize` de método sobrepõe-se ao da classe (ex.: `DELETE` só `ADMIN`, TASK-010).
+- **Operações só do `ADMIN`** (decisão do corte do Firebase, 2026-12-30): `DELETE` de carros,
+  clientes, parceiros, transações e leads, e `POST .../revert-sale` (apaga a transação da venda),
+  todos com `@PreAuthorize("hasRole('ADMIN')")` no método. A lista é fechada: um `USER` continua
+  a poder editar valores (incluindo os de transações de sistema) e a apagar notificações. Um `USER` recebe 403 e nada muda
+  (`*ControllerTest#deleting...WithoutTheAdminRoleIsForbidden`,
+  `BackOfficeCarControllerTest#revertingASaleWithoutTheAdminRoleIsForbidden`,
+  `BackOfficeLeadControllerTest#userAndAdminCanCreateReadAndEditButOnlyAdminDeletes`). O `DELETE` de
+  notificações continua aberto aos dois perfis.
+- **Limpar o preço de compra de um carro também é só do `ADMIN`**, e não cabe num
+  `@PreAuthorize` porque depende do valor gravado: `BackOfficeCarService#update` recusa com 403
+  (`AccessDeniedException`) o `PUT` de quem não é admin quando o carro tem `precoCompra` positivo e
+  o pedido traz nulo ou zero (o `dcbo` apaga a seguir a transação de compra). A verificação corre
+  sobre o carro já trancado e antes de qualquer escrita; mudar para outro valor positivo é livre. A
+  role vem de `AuthenticatedUserProvider#isCurrentUserAdmin` (a do token). Prova:
+  `BackOfficeCarControllerTest#onlyAnAdminClearsThePurchasePriceOfACar`.
 - O `@PreAuthorize` corre depois da leitura e validação do corpo: token sem role e corpo inválido
   dá 400, não 403 (só revela as regras do nosso DTO). Ordem completa: sem token 401, conta inativa
   403 (`ActiveUserInterceptor`), corpo inválido 400, role em falta 403.
@@ -378,8 +393,9 @@ carros. O que não se adivinha pelo código:
   `systemGenerated` pelo cliente seria apagada pela reversão de uma venda (TASK-010).
 - **`PUT` muda só os 5 campos de negócio** (`tipo`, `valor`, `descricao`, `categoria`, `data`) e
   ignora `carroId`, também em transações de sistema: o "Editar" do `dcbo` abre todas, e reaplicar
-  `carroId` desligava uma venda do seu carro na primeira edição. `PUT`/`DELETE` são permitidos em
-  transações de sistema a `ADMIN` e `USER` (paridade com `dcbo`).
+  `carroId` desligava uma venda do seu carro na primeira edição. O `PUT` é permitido em
+  transações de sistema a `ADMIN` e `USER` (paridade com `dcbo`); o `DELETE`, de sistema ou
+  manual, é só do `ADMIN`.
 - **`InvalidReferenceException` dá 400, não 404**: `carroId` inexistente é um campo do corpo, não o
   recurso do URL (o `partnerId` de `CarRequest` dá 404 por precedente próprio).
 - **3 métodos da venda**, chamados por `BackOfficeCarService` desde a TASK-010: `createSaleTransaction`
@@ -402,7 +418,7 @@ carros. O que não se adivinha pelo código:
 
 ## Vendas, reversões e concorrência (TASK-010)
 
-`PUT`, `DELETE` (só `ADMIN`), `POST .../sell` e `POST .../revert-sale` em `/api/backoffice/cars/{id}`.
+`PUT`, `DELETE` (só `ADMIN`), `POST .../sell` e `POST .../revert-sale` (só `ADMIN`) em `/api/backoffice/cars/{id}`.
 Os testes estão em `BackOfficeCarControllerTest` (secções TASK-010), `TransactionControllerTest`
 (T1 a T6 e summary), `PartnerControllerTest` (P1 a P6) e `service/CarSaleConcurrencyTest` (K1 a K10).
 

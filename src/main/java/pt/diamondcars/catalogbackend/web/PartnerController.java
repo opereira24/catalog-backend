@@ -32,8 +32,8 @@ import pt.diamondcars.catalogbackend.web.dto.PartnerResponse;
  * twin exists, so the name keeps no {@code BackOffice} prefix (TASK-003 AC A.3).
  *
  * <p>Every endpoint requires a JWT and the {@code ADMIN} or {@code USER} role (same reasoning as
- * {@code BackOfficeCarController}). No endpoint is further restricted beyond the class-level rule
- * — deleting a partner is guarded instead by {@link PartnerService#delete(UUID)} refusing when
+ * {@code BackOfficeCarController}). Deleting a partner is {@code ADMIN} only (method-level
+ * {@code @PreAuthorize}) and is also refused by {@link PartnerService#delete(UUID)} while
  * consignment cars still reference it.
  */
 @RestController
@@ -105,7 +105,8 @@ public class PartnerController {
 	}
 
 	/**
-	 * Deletes a partner.
+	 * Deletes a partner, {@code ADMIN} only: this method-level annotation overrides the class one,
+	 * so a {@code USER} gets 403.
 	 *
 	 * @param id the partner's id
 	 * @throws pt.diamondcars.catalogbackend.web.exception.ResourceInUseException if the partner has
@@ -113,6 +114,7 @@ public class PartnerController {
 	 */
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasRole('ADMIN')")
 	public void delete(@PathVariable UUID id) {
 		partnerService.delete(id);
 	}

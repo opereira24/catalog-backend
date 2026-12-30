@@ -316,7 +316,7 @@ class TransactionControllerTest extends AbstractPostgresIntegrationTest {
 		Transaction existing = saved(TransactionType.DESPESA, "50.00", LocalDate.of(2026, 1, 1));
 
 		mockMvc
-				.perform(delete(PATH + "/{id}", existing.getId()).with(user()))
+				.perform(delete(PATH + "/{id}", existing.getId()).with(admin()))
 				.andExpect(status().isNoContent())
 				.andExpect(content().string(""));
 
@@ -829,7 +829,7 @@ class TransactionControllerTest extends AbstractPostgresIntegrationTest {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.message").value("Transacao nao encontrada: " + unknown));
 		mockMvc
-				.perform(delete(PATH + "/{id}", unknown).with(user()))
+				.perform(delete(PATH + "/{id}", unknown).with(admin()))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.message").value("Transacao nao encontrada: " + unknown));
 		mockMvc
@@ -1162,9 +1162,28 @@ class TransactionControllerTest extends AbstractPostgresIntegrationTest {
 				.andExpect(status().isOk());
 	}
 
+	/**
+	 * A {@code USER} cannot delete a transaction (403), and the transaction stays. An {@code ADMIN}
+	 * can ({@link #deletesATransaction()}).
+	 *
+	 * @throws Exception propagated from {@link MockMvc#perform}
+	 */
+	@Test
+	void deletingATransactionWithoutTheAdminRoleIsForbidden() throws Exception {
+		Transaction existing = saved(TransactionType.DESPESA, "50.00", LocalDate.of(2026, 1, 1));
+
+		mockMvc
+				.perform(delete(PATH + "/{id}", existing.getId()).with(user()))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.message").value("Autenticado, mas sem a role exigida para esta operacao"));
+
+		assertThat(transactionRepository.existsById(existing.getId())).isTrue();
+	}
+
 	private void revertSale(UUID carId) throws Exception {
 		mockMvc
-				.perform(post("/api/backoffice/cars/{id}/revert-sale", carId).with(user()))
+				.perform(post("/api/backoffice/cars/{id}/revert-sale", carId).with(admin()))
 				.andExpect(status().isOk());
 	}
 
